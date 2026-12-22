@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 820" font-family="Inter, DejaVu Sans, Arial, sans-serif"><rect width="1560" height="820" fill="#eef3fb"/><defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#14213d"/></marker></defs>
+<text x="50" y="66" font-size="36" font-weight="700" fill="#14213d">Nefelibot: from a phone call to a booking</text>
+<rect x="50" y="290" width="210" height="120" rx="16" fill="#fff" stroke="none" stroke-width="4"/><text x="155.0" y="332" text-anchor="middle" font-size="27" font-weight="700" fill="#14213d">Caller</text>
+<text x="155.0" y="366" text-anchor="middle" font-size="20" fill="#14213d">English, German,</text>
+<text x="155.0" y="394" text-anchor="middle" font-size="20" fill="#14213d">Greek</text>
+<rect x="350" y="250" width="290" height="200" rx="16" fill="#f22f46" stroke="none" stroke-width="4"/><text x="495.0" y="292" text-anchor="middle" font-size="27" font-weight="700" fill="#fff">Twilio</text>
+<text x="495.0" y="326" text-anchor="middle" font-size="20" fill="#fff">ConversationRelay</text>
+<text x="495.0" y="354" text-anchor="middle" font-size="20" fill="#fff">speech to text</text>
+<text x="495.0" y="382" text-anchor="middle" font-size="20" fill="#fff">text to speech</text>
+<rect x="760" y="130" width="400" height="520" rx="22" fill="#d9e5fa"/><text x="790" y="174" font-size="27" font-weight="700" fill="#14213d">Nefelibot, on Vercel</text>
+<rect x="790" y="200" width="340" height="120" rx="16" fill="#fff" stroke="none" stroke-width="4"/><text x="960.0" y="242" text-anchor="middle" font-size="27" font-weight="700" fill="#14213d">1  Understand</text>
+<text x="960.0" y="276" text-anchor="middle" font-size="20" fill="#14213d">words become facts</text>
+<text x="960.0" y="304" text-anchor="middle" font-size="20" fill="#14213d">(rules in three languages)</text>
+<rect x="790" y="345" width="340" height="120" rx="16" fill="#fff" stroke="none" stroke-width="4"/><text x="960.0" y="387" text-anchor="middle" font-size="27" font-weight="700" fill="#14213d">2  Decide</text>
+<text x="960.0" y="421" text-anchor="middle" font-size="20" fill="#14213d">plain code checks</text>
+<text x="960.0" y="449" text-anchor="middle" font-size="20" fill="#14213d">the calendar</text>
+<rect x="790" y="490" width="340" height="120" rx="16" fill="#fff" stroke="none" stroke-width="4"/><text x="960.0" y="532" text-anchor="middle" font-size="27" font-weight="700" fill="#14213d">3  Speak</text>
+<text x="960.0" y="566" text-anchor="middle" font-size="20" fill="#14213d">sentences written</text>
+<text x="960.0" y="594" text-anchor="middle" font-size="20" fill="#14213d">in advance</text>
+<rect x="1250" y="200" width="260" height="120" rx="16" fill="#fff" stroke="#2f6fed" stroke-width="4"/><text x="1380.0" y="242" text-anchor="middle" font-size="27" font-weight="700" fill="#14213d">Language model</text>
+<text x="1380.0" y="276" text-anchor="middle" font-size="20" fill="#14213d">optional helper,</text>
+<text x="1380.0" y="304" text-anchor="middle" font-size="20" fill="#14213d">answers are checked</text>
+<rect x="1250" y="345" width="260" height="120" rx="16" fill="#fff" stroke="none" stroke-width="4"/><text x="1380.0" y="387" text-anchor="middle" font-size="27" font-weight="700" fill="#14213d">Postgres</text>
+<text x="1380.0" y="421" text-anchor="middle" font-size="20" fill="#14213d">bookings, messages,</text>
+<text x="1380.0" y="449" text-anchor="middle" font-size="20" fill="#14213d">saved calls</text>
+<rect x="350" y="560" width="290" height="120" rx="16" fill="#f22f46" stroke="none" stroke-width="4"/><text x="495.0" y="602" text-anchor="middle" font-size="27" font-weight="700" fill="#fff">Twilio SMS</text>
+<text x="495.0" y="636" text-anchor="middle" font-size="20" fill="#fff">confirmation, reminder,</text>
+<text x="495.0" y="664" text-anchor="middle" font-size="20" fill="#fff">waiting list</text>
+<rect x="1250" y="690" width="260" height="90" rx="16" fill="#fff" stroke="none" stroke-width="4"/><text x="1380.0" y="732" text-anchor="middle" font-size="27" font-weight="700" fill="#14213d">Web page</text>
+<text x="1380.0" y="766" text-anchor="middle" font-size="20" fill="#14213d">live bookings</text>
+<path d="M268 350H342" fill="none" stroke="#14213d" stroke-width="4" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M648 350H752" fill="none" stroke="#14213d" stroke-width="4" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M960 322V341" fill="none" stroke="#14213d" stroke-width="4" marker-end="url(#a)"/>
+<path d="M960 467V486" fill="none" stroke="#14213d" stroke-width="4" marker-end="url(#a)"/>
+<path d="M1138 260H1242" fill="none" stroke="#14213d" stroke-width="4" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M1138 405H1242" fill="none" stroke="#14213d" stroke-width="4" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M782 620H648" fill="none" stroke="#14213d" stroke-width="4" marker-end="url(#a)"/>
+<path d="M1380 469V682" fill="none" stroke="#14213d" stroke-width="4" marker-end="url(#a)"/>
+<text x="700" y="332" text-anchor="middle" font-size="20" font-weight="600" fill="#51617f">text only</text><text x="50" y="770" font-size="21" fill="#51617f">The language model never speaks to the caller, so it cannot invent a free time.</text></svg>
