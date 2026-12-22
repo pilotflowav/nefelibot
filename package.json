@@ -1,0 +1,24 @@
+{
+  "name": "nefelibot",
+  "version": "1.0.0",
+  "description": "An AI phone receptionist for any small business, in English, German and Greek",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "tsx watch src/local.ts",
+    "talk": "tsx src/talk.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": { "pg": "^8.13.0", "ws": "^8.18.0" },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0",
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.0",
+    "@types/ws": "^8.5.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
