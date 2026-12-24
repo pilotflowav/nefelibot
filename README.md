@@ -56,7 +56,7 @@ This uses a small built-in database. `npm run dev` starts the web page at http:/
 | `TWILIO_ACCOUNT_SID`, `TWILIO_FROM` | For text messages. Without them, no texts are sent or promised. |
 | `NUMBERS` | Which number belongs to which business: `+15551234567=nikos-barber,+4930123456=lemoni-taverna` |
 | `DEFAULT_BUSINESS`, `DEFAULT_LANGUAGE` | Used when a number is not listed; `en`, `de` or `el` |
-| `DEMO`, `DEMO_PHONE` | `DEMO=1` lets callers press 4 to 7 to try the other professions. `DEMO_PHONE` is shown on the page. |
+| `DEMO`, `DEMO_PHONE`, `DEMO_HINT` | `DEMO=1` lets callers press 4 to 7 to try the other professions. `DEMO_PHONE` is shown on the page. `DEMO_HINT` is an extra first step, for example when a phone menu answers before Nefelibot. |
 | `OWNER_PASSWORD` | Opens `/owner`, where names, numbers and messages are visible. Closed if not set. |
 | `CRON_SECRET` | For the daily reminders |
 | `LLM_API_KEY` | Optional helper for understanding (Groq, or any OpenAI-compatible service with `LLM_BASE_URL` and `LLM_MODEL`) |
