@@ -16,6 +16,8 @@ create table if not exists nb_bookings (
 );
 create index if not exists nb_bookings_time on nb_bookings (business, starts);
 create table if not exists nb_notes (id serial primary key, business text not null, kind text not null, body text not null, area text, name text, phone text, made timestamptz not null default now());
+alter table nb_notes add column if not exists done boolean not null default false;
+create table if not exists nb_tries (who text not null, at timestamptz not null default now());
 create table if not exists nb_waiting (id serial primary key, business text not null, item text not null, day text not null, name text, phone text not null, lang text not null, made timestamptz not null default now());
 create table if not exists nb_calls (session text primary key, call text not null, state jsonb not null, seen timestamptz not null default now());
 create table if not exists nb_texts (id serial primary key, phone text not null, body text not null, state text not null default 'waiting', made timestamptz not null default now());
@@ -128,9 +130,40 @@ export class Store {
     await this.db.query("delete from nb_calls where seen < now() - interval '1 day'");
   }
 
-  async board(business: string) {
-    const rows = await this.db.query("select *, made > now() - interval '10 minutes' as fresh from nb_bookings where business = $1 and (starts > now() or made > now() - interval '1 day') order by made desc limit 12", [business]);
-    const notes = await this.db.query("select * from nb_notes where business = $1 order by made desc limit 6", [business]);
-    return { bookings: rows.map((r) => ({ ...booking(r), state: r.state as string, fresh: r.fresh as boolean })), notes };
+  /** Bookings of a period for the web calendar. A cancelled one stays visible for ten minutes. */
+  async agenda(business: string, from: Date, to: Date) {
+    const rows = await this.db.query("select *, made > now() - interval '10 minutes' as fresh from nb_bookings where business = $1 and starts >= $2 and starts < $3 and (state = 'booked' or made > now() - interval '1 hour') order by starts, id", [business, from, to]);
+    return rows.map((r) => ({ ...booking(r), gone: r.state !== "booked", fresh: r.fresh as boolean }));
+  }
+  /** The day of the newest upcoming booking, so that the demo opens where something happens. */
+  async newest(business: string): Promise<Date | null> {
+    const [r] = await this.db.query("select starts from nb_bookings where business = $1 and starts > now() and made > now() - interval '1 day' order by made desc limit 1", [business]);
+    return r ? new Date(r.starts) : null;
+  }
+  async notes(business: string): Promise<{ id: number; kind: string; body: string; area?: string; name?: string; phone: string; made: Date; done: boolean }[]> {
+    return (await this.db.query("select * from nb_notes where business = $1 order by done, made desc limit 50", [business])) as never;
+  }
+  async customers(business: string): Promise<{ name: string; phone: string; visits: number; next: Date | null }[]> {
+    return (await this.db.query("select (array_agg(name order by made desc))[1] as name, phone, count(*)::int as visits, min(starts) filter (where starts > now() and state = 'booked') as next from nb_bookings where business = $1 and phone <> '' group by phone order by max(made) desc limit 100", [business])) as never;
+  }
+  async counts(business: string): Promise<{ notes: number; calls: number }> {
+    const [r] = await this.db.query("select (select count(*)::int from nb_notes where business = $1 and not done) as notes, (select count(*)::int from nb_calls where state->>'business' = $1 and state->>'over' = 'false' and seen > now() - interval '40 seconds') as calls", [business]);
+    return r as { notes: number; calls: number };
+  }
+  async finish(business: string, id: number) {
+    await this.db.query("update nb_notes set done = true where business = $1 and id = $2", [business, id]);
+  }
+  /** For the signed-in owner. Callers use cancel(), which checks their number. */
+  async drop(business: string, id: number) {
+    await this.db.query("update nb_bookings set state = 'cancelled' where business = $1 and id = $2", [business, id]);
+  }
+  /** Counts a wrong password. Returns false after ten in 15 minutes. */
+  async mayTry(who: string) {
+    await this.db.query("delete from nb_tries where at < now() - interval '15 minutes'");
+    const [r] = await this.db.query("select count(*)::int as n from nb_tries where who = $1", [who]);
+    return r.n < 10;
+  }
+  async wrongTry(who: string) {
+    await this.db.query("insert into nb_tries (who) values ($1)", [who]);
   }
 }

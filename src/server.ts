@@ -1,11 +1,14 @@
-/** The web server: Twilio webhook, call WebSocket, reminders and the two pages. */
+/** The web server: Twilio webhook, call WebSocket, reminders and the web app. */
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { WebSocketServer } from "ws";
 import { businessById, businessForNumber, BUSINESSES, LANGS, type Lang } from "./businesses.js";
 import { handleCall } from "./call.js";
-import { sayWhen } from "./clock.js";
+import { instant, sayWhen, toMinutes, weekdayOf } from "./clock.js";
 import { SAY } from "./lines.js";
-import { demoPage, ownerPage, rows } from "./pages.js";
+import { appPage, homePage, loginPage, part, VIEWS, type View, type Visit } from "./pages.js";
+import { canSignIn, close, cookies, correct, open, ownPage, signedIn } from "./session.js";
 import { database, Store } from "./store.js";
 import { connect, pass, sendText, signed, sorry } from "./twilio.js";
 
@@ -51,17 +54,89 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return reply(200, String(due.length), "text/plain");
   }
 
-  if (req.method !== "GET") return reply(405, "Not allowed", "text/plain");
-  if (url.pathname.startsWith("/owner")) {
-    // Closed unless a password is set.
-    const given = Buffer.from(String(req.headers.authorization ?? "").replace("Basic ", ""), "base64").toString().split(":").slice(1).join(":");
-    if (!env.OWNER_PASSWORD || given !== env.OWNER_PASSWORD) { res.setHeader("WWW-Authenticate", 'Basic realm="Nefelibot"'); return reply(401, "Password needed", "text/plain"); }
-    if (url.pathname === "/owner/rows") return reply(200, await rows(b, await store(), true));
-    return reply(200, await ownerPage(b, await store()));
+  /* ---------- web app ---------- */
+  const secure = !/^(localhost|127\.)/.test(host);
+  const go = (to: string, cookie?: string) => { if (cookie) res.setHeader("Set-Cookie", cookie); res.writeHead(303, { Location: to, "Cache-Control": "no-store" }).end(); };
+  const chosen = url.searchParams.get("lang");
+  const isLang = (l: unknown): l is Lang => LANGS.includes(l as Lang);
+  if (isLang(chosen)) {
+    url.searchParams.delete("lang");
+    return go(url.pathname + url.search, `nb_lang=${chosen}; Path=/; SameSite=Lax; Max-Age=31536000${secure ? "; Secure" : ""}`);
   }
-  if (url.pathname === "/rows") return reply(200, await rows(b, await store(), false));
-  if (url.pathname === "/") return reply(200, await demoPage(b, await store(), env.DEMO_PHONE ?? "", env.DEMO_HINT ?? ""));
+  const saved = cookies(req).nb_lang;
+  const wished = String(req.headers["accept-language"] ?? "").slice(0, 2);
+  const lang: Lang = isLang(saved) ? saved : isLang(wished) ? wished : "en";
+  const owner = signedIn(req, env);
+  const demo = env.DEMO === "1";
+  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader("Referrer-Policy", "same-origin");
+
+  if (req.method === "POST") {
+    if (!ownPage(req, host)) return reply(403, "Please use the form on this page", "text/plain");
+    const form = await body(req);
+    if (url.pathname === "/logout") return go("/login", close(secure));
+    if (url.pathname === "/login") {
+      const s = await store();
+      const who = createHash("sha256").update(String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress).split(",")[0]).digest("hex").slice(0, 24);
+      const show = (error: "wrong" | "tooMany", status: number) => reply(status, loginPage(lang, url, { error, ready: canSignIn(env), demo, email: form.email }));
+      if (!(await s.mayTry(who))) return show("tooMany", 429);
+      if (!correct(form.email ?? "", form.password ?? "", env)) { await s.wrongTry(who); return show("wrong", 401); }
+      return go("/app", open(env, form.stay === "1", secure));
+    }
+    if (url.pathname === "/app/do") {
+      if (!owner) return go("/login");
+      return go(await change(form, lang));
+    }
+    return reply(404, "Not found", "text/plain");
+  }
+
+  if (req.method !== "GET" && req.method !== "HEAD") return reply(405, "Not allowed", "text/plain");
+  if (url.pathname === "/") return demo ? reply(200, homePage(lang, url, env.DEMO_PHONE ?? "", hint(lang))) : go("/app");
+  if (url.pathname === "/owner") return go("/app");
+  if (url.pathname === "/login") return owner ? go("/app") : reply(200, loginPage(lang, url, { ready: canSignIn(env), demo }));
+  if (url.pathname === "/app" || url.pathname === "/app/part") {
+    if (!owner && !demo) return go("/login");
+    const wish = url.searchParams.get("view") as View;
+    const view = VIEWS.includes(wish) ? wish : "calendar";
+    const v: Visit = { b, store: await store(), lang, url, owner, msg: url.searchParams.get("msg") ?? undefined };
+    return reply(200, url.pathname === "/app" ? await appPage(v, view) : await part(v, view));
+  }
+  // On Vercel these files are served before the app is asked.
+  const file = /^\/([a-z-]+\.(svg|png|woff2|txt))$/.exec(url.pathname);
+  const data = file && (await readFile(`public/${file[1]}`).catch(() => null));
+  if (file && data) return res.writeHead(200, { "Content-Type": { svg: "image/svg+xml", png: "image/png", woff2: "font/woff2", txt: "text/plain" }[file[2] as "svg"], "Cache-Control": "public, max-age=3600" }).end(data);
   return reply(404, "Not found", "text/plain");
+}
+
+const hint = (lang: Lang) => (lang === "de" && env.DEMO_HINT_DE) || (lang === "el" && env.DEMO_HINT_EL) || env.DEMO_HINT || "";
+
+/** What the signed-in owner can change. Returns the page to show next. */
+async function change(form: Record<string, string>, lang: Lang): Promise<string> {
+  const b = businessById(form.b);
+  const s = await store();
+  const id = Number(form.id);
+  if (!b) return "/app";
+  const to = (msg: string, more = "") => `/app?b=${b.id}${more}&msg=${msg}`;
+  if (form.act === "done" && Number.isInteger(id)) { await s.finish(b.id, id); return to("marked", "&view=messages"); }
+  if (form.act === "drop" && Number.isInteger(id)) { await s.drop(b.id, id); return to("dropped"); }
+  if (form.act !== "book" || b.way === "callback") return to("bad");
+
+  const name = (form.name ?? "").trim().slice(0, 60);
+  const phone = (form.phone ?? "").replace(/ /g, "");
+  const item = b.way === "tables" ? b.items[0] : b.items.find((i) => i.id === form.item);
+  const date = /^20\d\d-\d\d-\d\d$/.test(form.date ?? "") && !Number.isNaN(Date.parse(form.date)) ? form.date : "";
+  const time = b.way === "classes" ? item?.at : form.time;
+  const day = `&date=${date}`;
+  const size = b.way === "tables" ? Number(form.size) : 1;
+  if (!name || !item || !date || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time ?? "") || (phone && !/^\+?\d{8,15}$/.test(phone)) || !Number.isInteger(size) || size < 1 || (b.way === "tables" && size > b.largest)) return to("bad", date && day);
+  const minutes = b.way === "tables" ? b.stay : item.minutes;
+  const last = b.way === "tables" ? 60 : minutes;
+  const fits = b.way === "classes" ? item.weekday === weekdayOf(date) : (b.hours[weekdayOf(date)] ?? []).some(([a, z]) => toMinutes(time!) >= toMinutes(a) && toMinutes(time!) + last <= toMinutes(z));
+  const resource = b.way === "tables" ? "room" : b.way === "classes" ? item.id : b.people.find((p) => p.id === form.person)?.id;
+  if (!fits || !resource) return to("full", day);
+  const start = instant(date, time!, b.zone);
+  const made = await s.book({ business: b.id, resource, item: item.id, size, capacity: b.way === "tables" ? b.seats : b.way === "classes" ? item.places! : 1, start, end: new Date(+start + minutes * 6e4), name, phone, lang });
+  return to(made ? "booked" : "full", day);
 }
 
 export const server = createServer((req, res) => {
