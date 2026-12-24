@@ -13,7 +13,6 @@ import { ask, check, listen, understand, type Context } from "../src/understand.
 process.env.TWILIO_AUTH_TOKEN = "test-token";
 process.env.DEMO = "1";
 process.env.OWNER_EMAIL = "owner@example.com";
-process.env.OWNER_PASSWORD = "a long test password";
 delete process.env.DATABASE_URL;
 const store = new Store(await database());
 const NOW = new Date("2027-03-03T08:00:00Z"); // a Wednesday
@@ -217,6 +216,35 @@ test("a call, a dropped connection, and the same call again", async () => {
 const at = (path: string, o: RequestInit = {}) => fetch(`http://127.0.0.1:${port}${path}`, { redirect: "manual", ...o });
 const send = (path: string, form: Record<string, string>, headers: Record<string, string> = {}) => at(path, { method: "POST", body: new URLSearchParams(form), headers: { origin: `http://127.0.0.1:${port}`, ...headers } });
 const signIn = async () => (await send("/login", { email: "Owner@example.com", password: "a long test password" })).headers.get("set-cookie")!.split(";")[0];
+
+test("the owner chooses the password once, with the link from the log", async () => {
+  const said: string[] = [];
+  const log = console.log;
+  console.log = (x: string) => void said.push(x);
+  const before = await (await at("/login")).text();
+  console.log = log;
+  assert.ok(!before.includes("/setup"));
+  const link = /\/setup\?key=\S+/.exec(said.join("\n"))![0];
+  const key = new URL(link, "http://x").searchParams.get("key")!;
+  const pw = "a long test password";
+  assert.equal((await at("/setup?key=wrong")).status, 303);
+  assert.equal((await at(link)).status, 200);
+  assert.equal((await send("/login", { email: "owner@example.com", password: pw })).status, 401);
+  assert.equal((await send("/setup", { key: "wrong", password: pw, again: pw })).headers.get("set-cookie"), null);
+  assert.equal((await send("/setup", { key, password: "short", again: "short" })).status, 400);
+  assert.equal((await send("/setup", { key, password: pw, again: "something else" })).status, 400);
+  assert.match((await send("/setup", { key, password: pw, again: pw })).headers.get("set-cookie")!, /^nb_session=\d/);
+  assert.equal((await send("/setup", { key, password: "another password", again: "another password" })).headers.get("set-cookie"), null);
+  assert.equal((await at(link)).headers.get("location"), "/login");
+});
+
+test("the home page shows the video and no phone number", async () => {
+  for (const l of LANGS) {
+    const html = await (await at("/", { headers: { cookie: `nb_lang=${l}` } })).text();
+    assert.match(html, /youtu\.be/);
+    assert.ok(!/tel:|undefined/.test(html));
+  }
+});
 
 test("visitors of the demo see no names, numbers or messages and cannot change anything", async () => {
   const page = await (await at("/app")).text();
