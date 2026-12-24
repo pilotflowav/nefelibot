@@ -60,7 +60,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return reply(200, await ownerPage(b, await store()));
   }
   if (url.pathname === "/rows") return reply(200, await rows(b, await store(), false));
-  if (url.pathname === "/") return reply(200, await demoPage(b, await store(), env.DEMO_PHONE ?? ""));
+  if (url.pathname === "/") return reply(200, await demoPage(b, await store(), env.DEMO_PHONE ?? "", env.DEMO_HINT ?? ""));
   return reply(404, "Not found", "text/plain");
 }
 

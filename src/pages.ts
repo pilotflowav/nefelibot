@@ -32,10 +32,10 @@ const shell = (title: string, body: string) => `<!doctype html><html lang="en"><
 const tabs = (b: Business, path: string) => `<nav>${BUSINESSES.map((x, i) => `<a href="${path}?b=${x.id}"${x === b ? ' class="on"' : ""}>${esc(x.trade.en[0].toUpperCase() + x.trade.en.slice(1))} <small style="color:inherit;opacity:.7">key ${i + 4}</small></a>`).join("")}</nav>`;
 const live = (path: string, b: Business) => `<script>setInterval(async()=>{try{const r=await fetch("${path}/rows?b=${b.id}");if(r.ok)document.getElementById("rows").innerHTML=await r.text()}catch{}},3000)</script>`;
 
-export async function demoPage(b: Business, store: Store, phone: string) {
+export async function demoPage(b: Business, store: Store, phone: string, hint = "") {
   return shell("Nefelibot demo", `<h1>Call Nefelibot</h1><p>An AI receptionist answers the phone for a small business, in English, German or Greek. Your booking appears here while you talk.</p>
 ${phone ? `<a class="num" href="tel:${esc(phone)}">${esc(phone)}</a>` : `<p class="num">Phone number coming soon</p>`}
-<ol><li>Press 1 for English, 2 for German or 3 for Greek. You can also just ask.</li><li>Say “I'd like a haircut on Tuesday afternoon.”</li><li>Choose a time, give a first name and say yes.</li><li>Call again and say “I want to cancel.”</li></ol>
+<ol>${hint ? `<li>${esc(hint)}</li>` : ""}<li>Press 1 for English, 2 for German or 3 for Greek. You can also just ask.</li><li>Say “I'd like a haircut on Tuesday afternoon.”</li><li>Choose a time, give a first name and say yes.</li><li>Call again and say “I want to cancel.”</li></ol>
 <p class="soft">Press 4 to 7 during the call to try another profession.</p>${tabs(b, "/")}
 <h2>${esc(b.name.en)}</h2><div id="rows">${await rows(b, store, false)}</div>
 <p class="soft" style="margin-top:24px">These are demo businesses. Names and numbers are hidden here. You are talking to a computer; please don't share private information.</p>${live("", b)}`);
