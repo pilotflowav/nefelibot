@@ -1,3 +1,5 @@
+<img src="public/logo.svg" alt="Nefelibot" width="420">
+
 # Nefelibot
 
 **An AI receptionist that answers the phone for any small business, in English, German and Greek.**
@@ -26,6 +28,13 @@ So it cannot invent a free time, a price or a promise. It also works without any
 
 There are two voices, Nefeli (female) and Vassily (male). Text messages are sent in the language of the call.
 
+## What the owner sees
+![The calendar with a booking made by phone](docs/app.png)
+
+A calendar by day or week, messages, customers and business details, in English, German and Greek. A booking made by phone appears while the caller is still talking. Owners can also add and cancel bookings themselves.
+
+With `DEMO=1` everyone can look around without an account. Names and numbers are then hidden and nothing can be changed.
+
 ## How it uses Twilio
 - **ConversationRelay** listens and speaks. `src/call.ts` receives `setup`, `prompt` and `dtmf` messages and answers with `text`, `language` and `end`.
 - **`applicationReconnect`**: the whole conversation is one small object, saved after every turn. If the connection drops, the call goes on where it stopped.
@@ -47,7 +56,7 @@ This uses a small built-in database. `npm run dev` starts the web page at http:/
 1. Import this repository in Vercel and add a Postgres database, for example Neon. This sets `DATABASE_URL`.
 2. Set the variables below and deploy.
 3. In Twilio, open your number and set "A call comes in" to `https://YOUR-APP/twilio/voice` (webhook, HTTP POST).
-4. Call it. The page at `/` shows the bookings.
+4. Call it. The bookings appear in the calendar at `/app`.
 
 | Variable | Meaning |
 |---|---|
@@ -56,8 +65,8 @@ This uses a small built-in database. `npm run dev` starts the web page at http:/
 | `TWILIO_ACCOUNT_SID`, `TWILIO_FROM` | For text messages. Without them, no texts are sent or promised. |
 | `NUMBERS` | Which number belongs to which business: `+15551234567=nikos-barber,+4930123456=lemoni-taverna` |
 | `DEFAULT_BUSINESS`, `DEFAULT_LANGUAGE` | Used when a number is not listed; `en`, `de` or `el` |
-| `DEMO`, `DEMO_PHONE`, `DEMO_HINT` | `DEMO=1` lets callers press 4 to 7 to try the other professions. `DEMO_PHONE` is shown on the page. `DEMO_HINT` is an extra first step, for example when a phone menu answers before Nefelibot. |
-| `OWNER_PASSWORD` | Opens `/owner`, where names, numbers and messages are visible. Closed if not set. |
+| `DEMO`, `DEMO_PHONE`, `DEMO_HINT` | `DEMO=1` lets callers press 4 to 7 to try the other professions. `DEMO_PHONE` is shown on the page. `DEMO_HINT` is an extra first step on the page (`DEMO_HINT_DE` and `DEMO_HINT_EL` for German and Greek). |
+| `OWNER_EMAIL`, `OWNER_PASSWORD` | The owner's sign-in. Changing the password signs everyone out. Without both, nobody can sign in. |
 | `CRON_SECRET` | For the daily reminders |
 | `LLM_API_KEY` | Optional helper for understanding (Groq, or any OpenAI-compatible service with `LLM_BASE_URL` and `LLM_MODEL`) |
 
@@ -67,6 +76,9 @@ A business is one object in `src/businesses.ts`: its name, hours, what callers c
 ## Limits
 - Vassily's Greek voice comes from ElevenLabs through Twilio, because Twilio has no male Greek voice of its own.
 - Text messages need a Twilio number that can send them to the caller's country.
+
+## License of the font
+The web pages use Inter (SIL Open Font License, `public/inter-license.txt`).
 
 ## License
 [GNU AGPL-3.0](LICENSE)
