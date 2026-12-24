@@ -11,6 +11,9 @@ import { connect, pass, sign, signed } from "../src/twilio.js";
 import { ask, check, listen, understand, type Context } from "../src/understand.js";
 
 process.env.TWILIO_AUTH_TOKEN = "test-token";
+process.env.DEMO = "1";
+process.env.OWNER_EMAIL = "owner@example.com";
+process.env.OWNER_PASSWORD = "a long test password";
 delete process.env.DATABASE_URL;
 const store = new Store(await database());
 const NOW = new Date("2027-03-03T08:00:00Z"); // a Wednesday
@@ -125,7 +128,7 @@ test("only the caller's own booking can be cancelled", async () => {
 
 test("a plumber gets a message instead of a booking", async () => {
   await talk("petros-plumbing", "el", ["Έχει σπάσει ένας σωλήνας στην κουζίνα", "Καλαμαριά", "Ελένη"]);
-  const { notes } = await store.board("petros-plumbing");
+  const notes = await store.notes("petros-plumbing");
   assert.deepEqual([notes[0].kind, notes[0].area, notes[0].name], ["job", "Καλαμαριά", "Ελένη"]);
 });
 
@@ -211,10 +214,56 @@ test("a call, a dropped connection, and the same call again", async () => {
   b.end();
 });
 
-test("the public page hides names and numbers, the owner's page is closed", async () => {
-  const page = await (await fetch(`http://127.0.0.1:${port}/`)).text();
+const at = (path: string, o: RequestInit = {}) => fetch(`http://127.0.0.1:${port}${path}`, { redirect: "manual", ...o });
+const send = (path: string, form: Record<string, string>, headers: Record<string, string> = {}) => at(path, { method: "POST", body: new URLSearchParams(form), headers: { origin: `http://127.0.0.1:${port}`, ...headers } });
+const signIn = async () => (await send("/login", { email: "Owner@example.com", password: "a long test password" })).headers.get("set-cookie")!.split(";")[0];
+
+test("visitors of the demo see no names, numbers or messages and cannot change anything", async () => {
+  const page = await (await at("/app")).text();
   assert.match(page, /H•••/);
   assert.ok(!page.includes("Hans") && !page.includes("+49151999"));
-  assert.equal((await fetch(`http://127.0.0.1:${port}/owner`)).status, 401);
-  assert.equal((await fetch(`http://127.0.0.1:${port}/tasks/reminders`)).status, 401);
+  const messages = await (await at("/app?b=petros-plumbing&view=messages")).text();
+  assert.ok(!messages.includes("σωλήνας") && !messages.includes("Καλαμαριά"));
+  assert.ok(!(await (await at("/app?view=customers")).text()).includes("+49151999"));
+  const r = await send("/app/do", { act: "drop", b: "nikos-barber", id: "1" });
+  assert.equal(r.headers.get("location"), "/login");
+  assert.equal((await at("/tasks/reminders")).status, 401);
+});
+
+test("sign-in, and what the owner sees", async () => {
+  assert.equal((await send("/login", { email: "owner@example.com", password: "wrong" })).status, 401);
+  assert.equal((await send("/login", { email: "owner@example.com", password: "a long test password" }, { origin: "https://evil.example" })).status, 403);
+  const cookie = await signIn();
+  assert.match(await (await at("/app?view=customers", { headers: { cookie } })).text(), /Hans/);
+  const forged = cookie.replace(/=\d+/, "=9999999999999");
+  assert.ok(!(await (await at("/app?view=customers", { headers: { cookie: forged } })).text()).includes("Hans"));
+});
+
+test("the owner books and cancels, but not twice in the same place", async () => {
+  const cookie = await signIn();
+  const book = { act: "book", b: "nikos-barber", item: "cut", person: "Aris", date: "2030-01-02", time: "10:00", name: "Zoe <b>", phone: "+30 690 000 0000" };
+  const go = async (f: Record<string, string>) => (await send("/app/do", f, { cookie })).headers.get("location")!;
+  assert.match(await go(book), /msg=booked/);
+  assert.match(await go(book), /msg=full/);
+  assert.match(await go({ ...book, time: "21:00" }), /msg=full/);
+  assert.match(await go({ ...book, name: "" }), /msg=bad/);
+  const page = await (await at("/app?date=2030-01-02", { headers: { cookie } })).text();
+  assert.match(page, /Zoe &#60;b&#62;/);
+  const id = /data-id="(\d+)"/.exec(page)![1];
+  assert.match(await go({ act: "drop", b: "nikos-barber", id }), /msg=dropped/);
+  assert.match(await go(book), /msg=booked/);
+});
+
+test("the pages open in every language, for every business and view", async () => {
+  for (const l of LANGS) for (const b of BUSINESSES) for (const view of ["calendar", "calendar&span=week", "messages", "customers", "business"]) {
+    const r = await at(`/app?b=${b.id}&view=${view}`, { headers: { cookie: `nb_lang=${l}` } });
+    const html = await r.text();
+    assert.equal(r.status, 200);
+    assert.ok(html.includes(`<html lang="${l}">`) && !/undefined|NaN|Invalid/.test(html), `${l} ${b.id} ${view}`);
+  }
+});
+
+test("ten wrong passwords close the door for a while", async () => {
+  for (let i = 0; i < 10; i++) await send("/login", { email: "x@example.com", password: "no" });
+  assert.equal((await send("/login", { email: "owner@example.com", password: "a long test password" })).status, 429);
 });
