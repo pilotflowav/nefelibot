@@ -165,10 +165,24 @@ ${o.ready ? `<form method="post" action="/login">${o.error ? `<div class="note" 
 ${o.demo ? `<div class="or"><a class="btn quiet" href="/app">${t.look}</a><span class="soft">${t.noAccount}</span></div>` : ""}</main></div>`);
 }
 
-export function homePage(lang: Lang, url: URL, phone: string, hint: string) {
+export function setupPage(lang: Lang, url: URL, key: string, email: string, error?: "short" | "differ") {
   const t = WORDS[lang];
+  const field = (name: string, label: string) => `<label>${label}<input name="${name}" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></label>`;
+  return frame(`${t.choose} · Nefelibot`, lang, `<div class="gate"><img class="wave" src="/wave.svg" alt=""><main class="card" style="display:block">
+<div class="top">${langSwitch(lang, url)}</div><img class="logo" src="/logo.svg" alt="Nefelibot"><h1>${t.choose}</h1><p class="tag">${t.chooseHint}</p>
+<form method="post" action="/setup">${error ? `<div class="note" role="alert">${t[error]}</div>` : ""}<input type="hidden" name="key" value="${esc(key)}"><label>${t.email}<input type="email" autocomplete="username" value="${esc(email)}" readonly></label>${field("password", t.password)}${field("again", t.again)}<button class="btn">${t.keep}</button></form></main></div>`);
+}
+
+const FILM = "0ikPR4S73co";
+
+export function homePage(lang: Lang, url: URL) {
+  const t = WORDS[lang];
+  const more = `https://pilotflow.eu/${lang === "de" ? "de" : "en"}/nefeli`;
   return frame("Nefelibot", lang, `<header><div class="bar home"><span></span><img class="logo" src="/logo.svg" alt="Nefelibot"><div class="right">${langSwitch(lang, url)}<a class="btn quiet small" href="/login">${t.signIn}</a></div></div></header>
-<main><div class="hero"><section class="card"><h1>${t.callTitle}</h1><p class="soft" style="font-size:17px;max-width:48ch">${t.callText}</p>${phone ? `<a class="num" href="tel:${esc(phone.replace(/ /g, ""))}">${esc(phone)}</a>` : `<p class="num">${t.soon}</p>`}<ol>${hint ? `<li>${esc(hint)}</li>` : ""}${t.steps.map((s) => `<li>${s}</li>`).join("")}</ol></section>
-<section class="card"><h2>${t.trades}</h2><p class="soft">${t.tradesHint}</p><div class="trades">${BUSINESSES.map((b, i) => `<a href="/app?b=${b.id}${b.way === "callback" ? "&view=messages" : ""}"><kbd aria-label="${t.key} ${i + 4}">${i + 4}</kbd><span><b>${esc(b.name[lang])}</b><span class="soft">${esc(cap(b.trade[lang]))} · ${t.ways[b.way]}</span></span></a>`).join("")}</div><a class="btn" href="/app">${t.openCalendar}</a></section></div>
-<p class="soft">${t.fine} <a href="https://github.com/pilotflowav/nefelibot">${t.source}</a></p></main>`);
+<main><section class="intro"><div><h1>${t.homeTitle}</h1><p>${t.homeText}</p><div class="acts"><a class="btn" href="/app">${t.openCalendar}</a><a class="btn quiet" href="${more}#contact">${t.bookDemo}</a></div></div>
+<div class="film"><a href="https://youtu.be/${FILM}" id="film"><img src="/film.jpg" alt="" width="1280" height="720"><span class="play"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>${t.watch}</span></a><p class="soft">${t.filmNote}</p></div></section>
+<ul class="facts">${t.facts.map(([a, b]) => `<li class="card"><h2>${a}</h2><p class="soft">${b}</p></li>`).join("")}</ul>
+<section class="card trade"><h2>${t.trades}</h2><p class="soft">${t.tradesHint}</p><div class="trades">${BUSINESSES.map((b) => `<a href="/app?b=${b.id}${b.way === "callback" ? "&view=messages" : ""}"><b>${esc(b.name[lang])}</b><span class="soft">${esc(cap(b.trade[lang]))} · ${t.ways[b.way]}</span></a>`).join("")}</div></section>
+<p class="soft">${t.fine} <a href="${more}">Pilot Flow</a> · <a href="https://github.com/pilotflowav/nefelibot">${t.source}</a></p></main>
+<script>film.onclick=e=>{e.preventDefault();const f=document.createElement("iframe");f.src="https://www.youtube-nocookie.com/embed/${FILM}?autoplay=1&rel=0&hl=${lang}";f.allow="autoplay; fullscreen; encrypted-media; picture-in-picture";f.allowFullscreen=true;f.title="Nefelibot";film.replaceWith(f);f.focus()}</script>`);
 }

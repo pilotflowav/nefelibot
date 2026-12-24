@@ -18,6 +18,7 @@ create index if not exists nb_bookings_time on nb_bookings (business, starts);
 create table if not exists nb_notes (id serial primary key, business text not null, kind text not null, body text not null, area text, name text, phone text, made timestamptz not null default now());
 alter table nb_notes add column if not exists done boolean not null default false;
 create table if not exists nb_tries (who text not null, at timestamptz not null default now());
+create table if not exists nb_owner (id int primary key default 1 check (id = 1), secret text not null, made timestamptz not null default now());
 create table if not exists nb_waiting (id serial primary key, business text not null, item text not null, day text not null, name text, phone text not null, lang text not null, made timestamptz not null default now());
 create table if not exists nb_calls (session text primary key, call text not null, state jsonb not null, seen timestamptz not null default now());
 create table if not exists nb_texts (id serial primary key, phone text not null, body text not null, state text not null default 'waiting', made timestamptz not null default now());
@@ -158,6 +159,14 @@ export class Store {
     await this.db.query("update nb_bookings set state = 'cancelled' where business = $1 and id = $2", [business, id]);
   }
   /** Counts a wrong password. Returns false after ten in 15 minutes. */
+  async ownerSecret(): Promise<string | null> {
+    const [r] = await this.db.query("select secret from nb_owner");
+    return r?.secret ?? null;
+  }
+  /** Works once: the first password stays until the row is deleted. */
+  async keepOwnerSecret(secret: string) {
+    return (await this.db.query("insert into nb_owner (secret) values ($1) on conflict do nothing returning id", [secret])).length > 0;
+  }
   async mayTry(who: string) {
     await this.db.query("delete from nb_tries where at < now() - interval '15 minutes'");
     const [r] = await this.db.query("select count(*)::int as n from nb_tries where who = $1", [who]);

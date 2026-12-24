@@ -7,8 +7,8 @@ import { businessById, businessForNumber, BUSINESSES, LANGS, type Lang } from ".
 import { handleCall } from "./call.js";
 import { instant, sayWhen, toMinutes, weekdayOf } from "./clock.js";
 import { SAY } from "./lines.js";
-import { appPage, homePage, loginPage, part, VIEWS, type View, type Visit } from "./pages.js";
-import { canSignIn, close, cookies, correct, open, ownPage, signedIn } from "./session.js";
+import { appPage, homePage, loginPage, part, setupPage, VIEWS, type View, type Visit } from "./pages.js";
+import { close, cookies, correct, lock, maySetUp, open, ownPage, setupPath, SHORTEST, signedIn } from "./session.js";
 import { database, Store } from "./store.js";
 import { connect, pass, sendText, signed, sorry } from "./twilio.js";
 
@@ -66,10 +66,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const saved = cookies(req).nb_lang;
   const wished = String(req.headers["accept-language"] ?? "").slice(0, 2);
   const lang: Lang = isLang(saved) ? saved : isLang(wished) ? wished : "en";
-  const owner = signedIn(req, env);
+  const kept = cookies(req).nb_session || /^\/(login|setup)$/.test(url.pathname) ? await (await store()).ownerSecret() : null;
+  const owner = signedIn(req, kept);
   const demo = env.DEMO === "1";
-  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
-  res.setHeader("Referrer-Policy", "same-origin");
+  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src https://www.youtube-nocookie.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader("Referrer-Policy", "strict-origin");
 
   if (req.method === "POST") {
     if (!ownPage(req, host)) return reply(403, "Please use the form on this page", "text/plain");
@@ -78,10 +79,18 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (url.pathname === "/login") {
       const s = await store();
       const who = createHash("sha256").update(String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress).split(",")[0]).digest("hex").slice(0, 24);
-      const show = (error: "wrong" | "tooMany", status: number) => reply(status, loginPage(lang, url, { error, ready: canSignIn(env), demo, email: form.email }));
+      const show = (error: "wrong" | "tooMany", status: number) => reply(status, loginPage(lang, url, { error, ready: Boolean(kept), demo, email: form.email }));
       if (!(await s.mayTry(who))) return show("tooMany", 429);
-      if (!correct(form.email ?? "", form.password ?? "", env)) { await s.wrongTry(who); return show("wrong", 401); }
-      return go("/app", open(env, form.stay === "1", secure));
+      if (!(await correct(form.email ?? "", form.password ?? "", kept, env))) { await s.wrongTry(who); return show("wrong", 401); }
+      return go("/app", open(kept!, form.stay === "1", secure));
+    }
+    if (url.pathname === "/setup") {
+      const key = form.key ?? "";
+      if (kept || !maySetUp(key, env)) return go("/login");
+      const error = (form.password ?? "").length < SHORTEST ? "short" : form.password !== form.again ? "differ" : undefined;
+      if (error) return reply(400, setupPage(lang, url, key, env.OWNER_EMAIL!, error));
+      const secret = await lock(form.password);
+      return (await (await store()).keepOwnerSecret(secret)) ? go("/app", open(secret, true, secure)) : go("/login");
     }
     if (url.pathname === "/app/do") {
       if (!owner) return go("/login");
@@ -91,9 +100,19 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (req.method !== "GET" && req.method !== "HEAD") return reply(405, "Not allowed", "text/plain");
-  if (url.pathname === "/") return demo ? reply(200, homePage(lang, url, env.DEMO_PHONE ?? "", hint(lang))) : go("/app");
+  if (url.pathname === "/") return demo ? reply(200, homePage(lang, url)) : go("/app");
   if (url.pathname === "/owner") return go("/app");
-  if (url.pathname === "/login") return owner ? go("/app") : reply(200, loginPage(lang, url, { ready: canSignIn(env), demo }));
+  if (url.pathname === "/login") {
+    if (owner) return go("/app");
+    const link = kept ? null : setupPath(env);
+    const site = env.PUBLIC_URL ?? (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
+    if (link) console.log(`Choose the owner's password here: ${site}${link}`);
+    return reply(200, loginPage(lang, url, { ready: Boolean(kept), demo }));
+  }
+  if (url.pathname === "/setup") {
+    const key = url.searchParams.get("key") ?? "";
+    return kept || !maySetUp(key, env) ? go("/login") : reply(200, setupPage(lang, url, key, env.OWNER_EMAIL!));
+  }
   if (url.pathname === "/app" || url.pathname === "/app/part") {
     if (!owner && !demo) return go("/login");
     const wish = url.searchParams.get("view") as View;
@@ -102,13 +121,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return reply(200, url.pathname === "/app" ? await appPage(v, view) : await part(v, view));
   }
   // On Vercel these files are served before the app is asked.
-  const file = /^\/([a-z-]+\.(svg|png|woff2|txt))$/.exec(url.pathname);
+  const file = /^\/([a-z-]+\.(svg|png|jpg|woff2|txt))$/.exec(url.pathname);
   const data = file && (await readFile(`public/${file[1]}`).catch(() => null));
-  if (file && data) return res.writeHead(200, { "Content-Type": { svg: "image/svg+xml", png: "image/png", woff2: "font/woff2", txt: "text/plain" }[file[2] as "svg"], "Cache-Control": "public, max-age=3600" }).end(data);
+  if (file && data) return res.writeHead(200, { "Content-Type": { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", woff2: "font/woff2", txt: "text/plain" }[file[2] as "svg"], "Cache-Control": "public, max-age=3600" }).end(data);
   return reply(404, "Not found", "text/plain");
 }
-
-const hint = (lang: Lang) => (lang === "de" && env.DEMO_HINT_DE) || (lang === "el" && env.DEMO_HINT_EL) || env.DEMO_HINT || "";
 
 /** What the signed-in owner can change. Returns the page to show next. */
 async function change(form: Record<string, string>, lang: Lang): Promise<string> {
