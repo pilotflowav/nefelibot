@@ -84,3 +84,6 @@ sockets.on("connection", (ws) => {
     for (const m of early) ws.emit("message", m, false);
   }, (e) => { console.error(e); ws.close(1011, "database"); });
 });
+
+// Vercel starts the default export.
+export default server;
