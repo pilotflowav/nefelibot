@@ -69,7 +69,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const kept = cookies(req).nb_session || /^\/(login|setup)$/.test(url.pathname) ? await (await store()).ownerSecret() : null;
   const owner = signedIn(req, kept);
   const demo = env.DEMO === "1";
-  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src https://www.youtube-nocookie.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src https://www.youtube-nocookie.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
   res.setHeader("Referrer-Policy", "strict-origin");
 
   if (req.method === "POST") {
@@ -121,9 +121,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return reply(200, url.pathname === "/app" ? await appPage(v, view) : await part(v, view));
   }
   // On Vercel these files are served before the app is asked.
-  const file = /^\/([a-z-]+\.(svg|png|jpg|woff2|txt))$/.exec(url.pathname);
+  const file = /^\/([a-z-]+\.(svg|png|jpg|woff2|txt|js|html|webmanifest))$/.exec(url.pathname);
   const data = file && (await readFile(`public/${file[1]}`).catch(() => null));
-  if (file && data) return res.writeHead(200, { "Content-Type": { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", woff2: "font/woff2", txt: "text/plain" }[file[2] as "svg"], "Cache-Control": "public, max-age=3600" }).end(data);
+  if (file && data) return res.writeHead(200, { "Content-Type": { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", woff2: "font/woff2", txt: "text/plain", js: "text/javascript", html: "text/html", webmanifest: "application/manifest+json" }[file[2] as "svg"], "Cache-Control": "public, max-age=3600" }).end(data);
   return reply(404, "Not found", "text/plain");
 }
 

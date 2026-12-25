@@ -1,6 +1,7 @@
 /** The web pages: demo home, sign-in and the app with calendar, messages, customers and business. */
 import { BUSINESSES, type Business, type Lang } from "./businesses.js";
 import { instant, plusDays, toMinutes, toTime, wall, weekdayOf } from "./clock.js";
+import { installButton } from "./install.js";
 import { esc, frame, langSwitch } from "./look.js";
 import type { Store } from "./store.js";
 import { WORDS } from "./words.js";
@@ -162,7 +163,7 @@ export function loginPage(lang: Lang, url: URL, o: { error?: "wrong" | "tooMany"
   return frame(`${t.signIn} · Nefelibot`, lang, `<div class="gate"><img class="wave" src="/wave.svg" alt=""><main class="card" style="display:block">
 <div class="top">${langSwitch(lang, url)}</div><img class="logo" src="/logo.svg" alt="Nefelibot"><p class="tag">${t.tagline}</p><h1>${t.signIn}</h1>
 ${o.ready ? `<form method="post" action="/login">${o.error ? `<div class="note" role="alert">${t[o.error]}</div>` : ""}<label>${t.email}<input name="email" type="email" autocomplete="username" value="${esc(o.email ?? "")}" required></label><label>${t.password}<input name="password" type="password" autocomplete="current-password" required></label><label class="check"><input type="checkbox" name="stay" value="1" checked>${t.stay}</label><button class="btn">${t.signIn}</button></form>` : `<p class="note" style="margin-top:22px">${t.notSet}</p>`}
-${o.demo ? `<div class="or"><a class="btn quiet" href="/app">${t.look}</a><span class="soft">${t.noAccount}</span></div>` : ""}</main></div>`);
+${o.demo ? `<div class="or"><a class="btn quiet" href="/app">${t.look}</a><span class="soft">${t.noAccount}</span></div>` : ""}</main></div>${installButton(lang)}`);
 }
 
 export function setupPage(lang: Lang, url: URL, key: string, email: string, error?: "short" | "differ") {
@@ -184,5 +185,5 @@ export function homePage(lang: Lang, url: URL) {
 <ul class="facts">${t.facts.map(([a, b]) => `<li class="card"><h2>${a}</h2><p class="soft">${b}</p></li>`).join("")}</ul>
 <section class="card trade"><h2>${t.trades}</h2><p class="soft">${t.tradesHint}</p><div class="trades">${BUSINESSES.map((b) => `<a href="/app?b=${b.id}${b.way === "callback" ? "&view=messages" : ""}"><b>${esc(b.name[lang])}</b><span class="soft">${esc(cap(b.trade[lang]))} · ${t.ways[b.way]}</span></a>`).join("")}</div></section>
 <p class="soft">${t.fine} <a href="${more}">Pilot Flow</a> · <a href="https://github.com/pilotflowav/nefelibot">${t.source}</a></p></main>
-<script>film.onclick=e=>{e.preventDefault();const f=document.createElement("iframe");f.src="https://www.youtube-nocookie.com/embed/${FILM}?autoplay=1&rel=0&hl=${lang}";f.allow="autoplay; fullscreen; encrypted-media; picture-in-picture";f.allowFullscreen=true;f.title="Nefelibot";film.replaceWith(f);f.focus()}</script>`);
+<script>film.onclick=e=>{e.preventDefault();const f=document.createElement("iframe");f.src="https://www.youtube-nocookie.com/embed/${FILM}?autoplay=1&rel=0&hl=${lang}";f.allow="autoplay; fullscreen; encrypted-media; picture-in-picture";f.allowFullscreen=true;f.title="Nefelibot";film.replaceWith(f);f.focus()}</script>${installButton(lang)}`);
 }
