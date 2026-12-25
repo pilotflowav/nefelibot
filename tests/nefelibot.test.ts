@@ -246,6 +246,27 @@ test("the home page shows the video and no phone number", async () => {
   }
 });
 
+test("the app can be installed and keeps no customer data on the device", async () => {
+  for (const l of LANGS) for (const p of ["/", "/login"]) {
+    const r = await at(p, { headers: { cookie: `nb_lang=${l}` } });
+    const html = await r.text();
+    assert.match(html, /rel="manifest"/);
+    assert.match(html, /id="get"/);
+    assert.ok(!html.includes("undefined"));
+    assert.match(r.headers.get("content-security-policy")!, /worker-src 'self'/);
+  }
+  assert.ok(!(await (await at("/app")).text()).includes('id="get"'));
+  const m = await at("/manifest.webmanifest");
+  assert.match(m.headers.get("content-type")!, /application\/manifest\+json/);
+  const manifest = await m.json() as { start_url: string; icons: { src: string }[] };
+  assert.equal((await at(manifest.start_url)).status, 200);
+  for (const i of manifest.icons) assert.equal((await at(i.src)).headers.get("content-type"), "image/png");
+  const sw = await at("/sw.js");
+  assert.match(sw.headers.get("content-type")!, /text\/javascript/);
+  const files = JSON.parse(/FILES = (\[.*?\])/.exec(await sw.text())![1]) as string[];
+  for (const f of files) { assert.ok(!f.startsWith("/app")); assert.equal((await at(f)).status, 200); }
+});
+
 test("visitors of the demo see no names, numbers or messages and cannot change anything", async () => {
   const page = await (await at("/app")).text();
   assert.match(page, /H•••/);
