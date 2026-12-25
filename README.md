@@ -35,6 +35,8 @@ A calendar by day or week, messages, customers and business details, in English,
 
 With `DEMO=1` everyone can look around without an account. Names and numbers are then hidden and nothing can be changed.
 
+It is also an app for phones and computers: the download button on the home and sign-in pages installs it from the browser. The device keeps only the logo, the fonts and an offline page (`public/sw.js`), never bookings, names or numbers.
+
 ## How it uses Twilio
 - **ConversationRelay** listens and speaks. `src/call.ts` receives `setup`, `prompt` and `dtmf` messages and answers with `text`, `language` and `end`.
 - **`applicationReconnect`**: the whole conversation is one small object, saved after every turn. If the connection drops, the call goes on where it stopped.
